@@ -3,40 +3,19 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { useState, type FormEvent } from "react";
 
+import { submitToWeb3Forms } from "./web3forms";
+
 const VENUE_TYPES = ["Restaurant", "Bar", "Members' club", "Hotel", "Events", "Other"];
 
 type Status = "idle" | "sending" | "sent" | "error";
 
-/**
- * Book-a-demo / contact form. Dark-section styling to match the CTA band.
- *
- * The site is static, so the form posts straight to Web3Forms, which emails the
- * enquiry on. The access key is public by design — it maps to the recipient on
- * their side, so the address itself never appears in source or on the page.
- */
-const WEB3FORMS_KEY = process.env.NEXT_PUBLIC_WEB3FORMS_KEY;
-
-async function send({ website, ...fields }: Record<string, string>) {
-  // Honeypot: bots fill hidden fields. Pretend it worked so they don't retry.
-  if (website) return;
-  if (!WEB3FORMS_KEY) throw new Error("Sorry — the form isn't configured. Please try again later.");
+async function send(fields: Record<string, string>) {
   const name = fields.name ?? "";
   const company = fields.company ?? "";
-  const res = await fetch("https://api.web3forms.com/submit", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      access_key: WEB3FORMS_KEY,
-      subject: `[synapse] Demo request — ${name}${company ? ` (${company})` : ""}`,
-      from_name: "gosynapse.net",
-      replyto: fields.email, // reply goes straight to the enquirer
-      ...fields,
-    }),
-  });
-  const data = (await res.json().catch(() => ({}))) as { success?: boolean };
-  if (!res.ok || !data.success) {
-    throw new Error("Sorry — we couldn't send that. Please try again later.");
-  }
+  await submitToWeb3Forms(
+    `[synapse] Demo request — ${name}${company ? ` (${company})` : ""}`,
+    fields,
+  );
 }
 
 /**
@@ -69,6 +48,10 @@ function checkPhone(raw: string): PhoneCheck {
   return { problem: null, e164: phone.number, display: phone.formatInternational() };
 }
 
+/**
+ * Book-a-demo / contact form. Dark-section styling to match the CTA band.
+ * Sending goes through web3forms.ts.
+ */
 export function ContactForm({ bare = false, onDone }: { bare?: boolean; onDone?: () => void } = {}) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
