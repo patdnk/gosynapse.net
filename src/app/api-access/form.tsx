@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { isFreeEmail } from "../free-email";
 import { submitToWeb3Forms } from "../web3forms";
@@ -19,6 +19,12 @@ export function ApiAccessForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [freeEmail, setFreeEmail] = useState(false);
+  const successRef = useRef<HTMLHeadingElement>(null);
+
+  // After a successful send the form goes away: move focus to the confirmation.
+  useEffect(() => {
+    if (status === "sent") successRef.current?.focus();
+  }, [status]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -53,7 +59,9 @@ export function ApiAccessForm() {
             <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-        <h2 className="text-xl font-semibold">Thanks, we have your request.</h2>
+        <h2 ref={successRef} tabIndex={-1} className="text-xl font-semibold outline-none">
+          Thanks, we have your request.
+        </h2>
         <p className="mt-2 text-sm text-[var(--muted)]">We&apos;ll reply to your email address.</p>
       </div>
     );
@@ -77,29 +85,50 @@ export function ApiAccessForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-[var(--ink-2)]">Name *</span>
-          <input name="name" required maxLength={120} className={field} placeholder="Jane Hart" />
+          <input
+            name="name"
+            autoComplete="name"
+            required
+            maxLength={120}
+            className={field}
+            placeholder="Jane Hart"
+          />
         </label>
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-[var(--ink-2)]">Club or company *</span>
-          <input name="company" required maxLength={160} className={field} placeholder="Ashgrove Members' Club" />
-        </label>
-        <label className="block sm:col-span-2">
-          <span className="mb-1.5 block text-xs font-medium text-[var(--ink-2)]">Work email *</span>
           <input
-            name="email"
-            type="email"
+            name="company"
+            autoComplete="organization"
             required
-            maxLength={200}
+            maxLength={160}
             className={field}
-            placeholder="jane@ashgrove.example"
-            onChange={(e) => setFreeEmail(isFreeEmail(e.currentTarget.value))}
+            placeholder="Ashgrove Members' Club"
           />
-          {freeEmail && (
-            <span className="mt-1.5 block text-xs text-[var(--muted)]">
-              A work address helps us confirm who you are.
-            </span>
-          )}
         </label>
+        <div className="sm:col-span-2">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-[var(--ink-2)]">Work email *</span>
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={200}
+              className={field}
+              placeholder="jane@ashgrove.example"
+              aria-describedby="email-hint"
+              onChange={(e) => setFreeEmail(isFreeEmail(e.currentTarget.value))}
+            />
+          </label>
+          {/* Always rendered so the announcement works; takes no space until there is a hint. */}
+          <span
+            id="email-hint"
+            aria-live="polite"
+            className={`block text-xs text-[var(--muted)] ${freeEmail ? "mt-1.5" : ""}`}
+          >
+            {freeEmail ? "A work address helps us confirm who you are." : ""}
+          </span>
+        </div>
         <label className="block sm:col-span-2">
           <span className="mb-1.5 block text-xs font-medium text-[var(--ink-2)]">What are you building? *</span>
           <textarea
@@ -113,7 +142,11 @@ export function ApiAccessForm() {
         </label>
       </div>
 
-      {error && <p className="mt-4 text-sm text-[var(--danger)]">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-[var(--danger)]">
+          {error}
+        </p>
+      )}
 
       <button
         type="submit"
